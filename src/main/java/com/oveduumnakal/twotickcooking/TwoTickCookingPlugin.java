@@ -43,6 +43,7 @@ import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.ItemDespawned;
 import net.runelite.api.events.ItemSpawned;
 import net.runelite.api.events.MenuOptionClicked;
+import net.runelite.api.events.PostMenuSort;
 import net.runelite.api.events.WallObjectDespawned;
 import net.runelite.api.events.WallObjectSpawned;
 import net.runelite.api.gameval.InventoryID;
@@ -51,6 +52,7 @@ import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
+import net.runelite.client.ui.overlay.OverlayManager;
 
 /** Highlights the next click of a 2-tick cooking trip. */
 @PluginDescriptor(
@@ -72,9 +74,27 @@ public class TwoTickCookingPlugin extends Plugin
 	@Inject
 	private CookSession session;
 
+	@Inject
+	private OverlayManager overlayManager;
+
+	@Inject
+	private SceneHighlightOverlay sceneOverlay;
+
+	@Inject
+	private ItemHighlightOverlay itemOverlay;
+
+	@Inject
+	private WarningOverlay warningOverlay;
+
+	@Inject
+	private CookMenuSwapper menuSwapper;
+
 	@Override
 	protected void startUp()
 	{
+		overlayManager.add(sceneOverlay);
+		overlayManager.add(itemOverlay);
+		overlayManager.add(warningOverlay);
 		clientThread.invoke(() ->
 		{
 			session.reset();
@@ -89,6 +109,9 @@ public class TwoTickCookingPlugin extends Plugin
 	@Override
 	protected void shutDown()
 	{
+		overlayManager.remove(sceneOverlay);
+		overlayManager.remove(itemOverlay);
+		overlayManager.remove(warningOverlay);
 		clientThread.invoke(() ->
 		{
 			session.reset();
@@ -132,6 +155,12 @@ public class TwoTickCookingPlugin extends Plugin
 	public void onMenuOptionClicked(MenuOptionClicked event)
 	{
 		session.onClick(event);
+	}
+
+	@Subscribe
+	public void onPostMenuSort(PostMenuSort event)
+	{
+		menuSwapper.onPostMenuSort();
 	}
 
 	@Subscribe
