@@ -25,9 +25,30 @@
  */
 package com.oveduumnakal.twotickcooking;
 
+import javax.inject.Inject;
+
 import com.google.inject.Provides;
 
+import net.runelite.api.Client;
+import net.runelite.api.GameState;
+import net.runelite.api.events.DecorativeObjectDespawned;
+import net.runelite.api.events.DecorativeObjectSpawned;
+import net.runelite.api.events.GameObjectDespawned;
+import net.runelite.api.events.GameObjectSpawned;
+import net.runelite.api.events.GameStateChanged;
+import net.runelite.api.events.GameTick;
+import net.runelite.api.events.GroundObjectDespawned;
+import net.runelite.api.events.GroundObjectSpawned;
+import net.runelite.api.events.ItemContainerChanged;
+import net.runelite.api.events.ItemDespawned;
+import net.runelite.api.events.ItemSpawned;
+import net.runelite.api.events.MenuOptionClicked;
+import net.runelite.api.events.WallObjectDespawned;
+import net.runelite.api.events.WallObjectSpawned;
+import net.runelite.api.gameval.InventoryID;
+import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
+import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 
@@ -39,6 +60,140 @@ import net.runelite.client.plugins.PluginDescriptor;
 )
 public class TwoTickCookingPlugin extends Plugin
 {
+	@Inject
+	private Client client;
+
+	@Inject
+	private ClientThread clientThread;
+
+	@Inject
+	private SceneTracker tracker;
+
+	@Inject
+	private CookSession session;
+
+	@Override
+	protected void startUp()
+	{
+		clientThread.invoke(() ->
+		{
+			session.reset();
+			if (client.getGameState() != GameState.LOGGED_IN)
+				return;
+
+			tracker.scan();
+			session.readInventory();
+		});
+	}
+
+	@Override
+	protected void shutDown()
+	{
+		clientThread.invoke(() ->
+		{
+			session.reset();
+			tracker.clear();
+		});
+	}
+
+	/**
+	 * Drops the scene on a region load, which spawns it again, and the session on logout or a hop.
+	 *
+	 * @param event the new game state
+	 */
+	@Subscribe
+	public void onGameStateChanged(GameStateChanged event)
+	{
+		GameState state = event.getGameState();
+		if (state == GameState.LOADING)
+			tracker.clear();
+
+		if (state == GameState.LOGIN_SCREEN || state == GameState.HOPPING)
+		{
+			tracker.clear();
+			session.reset();
+		}
+	}
+
+	@Subscribe
+	public void onGameTick(GameTick event)
+	{
+		session.tick();
+	}
+
+	@Subscribe
+	public void onItemContainerChanged(ItemContainerChanged event)
+	{
+		if (event.getContainerId() == InventoryID.INV)
+			session.onInventory(event.getItemContainer());
+	}
+
+	@Subscribe
+	public void onMenuOptionClicked(MenuOptionClicked event)
+	{
+		session.onClick(event);
+	}
+
+	@Subscribe
+	public void onItemSpawned(ItemSpawned event)
+	{
+		tracker.add(event.getTile(), event.getItem());
+	}
+
+	@Subscribe
+	public void onItemDespawned(ItemDespawned event)
+	{
+		tracker.remove(event.getItem());
+	}
+
+	@Subscribe
+	public void onGameObjectSpawned(GameObjectSpawned event)
+	{
+		tracker.add(event.getGameObject());
+	}
+
+	@Subscribe
+	public void onGameObjectDespawned(GameObjectDespawned event)
+	{
+		tracker.remove(event.getGameObject());
+	}
+
+	@Subscribe
+	public void onWallObjectSpawned(WallObjectSpawned event)
+	{
+		tracker.add(event.getWallObject());
+	}
+
+	@Subscribe
+	public void onWallObjectDespawned(WallObjectDespawned event)
+	{
+		tracker.remove(event.getWallObject());
+	}
+
+	@Subscribe
+	public void onDecorativeObjectSpawned(DecorativeObjectSpawned event)
+	{
+		tracker.add(event.getDecorativeObject());
+	}
+
+	@Subscribe
+	public void onDecorativeObjectDespawned(DecorativeObjectDespawned event)
+	{
+		tracker.remove(event.getDecorativeObject());
+	}
+
+	@Subscribe
+	public void onGroundObjectSpawned(GroundObjectSpawned event)
+	{
+		tracker.add(event.getGroundObject());
+	}
+
+	@Subscribe
+	public void onGroundObjectDespawned(GroundObjectDespawned event)
+	{
+		tracker.remove(event.getGroundObject());
+	}
+
 	@Provides
 	TwoTickCookingConfig provideConfig(ConfigManager configManager)
 	{
