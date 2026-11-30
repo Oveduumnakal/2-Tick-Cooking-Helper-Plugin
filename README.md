@@ -1,3 +1,6 @@
+<p align="center">
+  <img src="banner.png" alt="2-Tick Cooking Helper banner">
+</p>
 <h1 align="center">2-Tick Cooking Helper</h1>
 
 2-Tick Cooking Helper is a RuneLite plugin that highlights your next click while you cook from a pile of raw food
